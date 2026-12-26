@@ -16,6 +16,26 @@ return {
 		SurfaceColor = Color3.fromRGB(47, 122, 65),
 		LineColor = Color3.fromRGB(238, 238, 224),
 	},
+	Kits = {
+		North = {
+			Color = Color3.fromRGB(35, 105, 235),
+			Secondary = Color3.fromRGB(245, 245, 245),
+			ShirtTemplate = "",
+			PantsTemplate = "",
+		},
+		South = {
+			Color = Color3.fromRGB(220, 55, 55),
+			Secondary = Color3.fromRGB(245, 245, 245),
+			ShirtTemplate = "",
+			PantsTemplate = "",
+		},
+		Goalkeeper = {
+			Color = Color3.fromRGB(245, 190, 35),
+			Secondary = Color3.fromRGB(25, 25, 25),
+			ShirtTemplate = "",
+			PantsTemplate = "",
+		},
+	},
 	Match = {
 		HalfDurationSeconds = 300,
 		IntermissionSeconds = 8,
