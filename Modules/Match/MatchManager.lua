@@ -67,7 +67,7 @@ function MatchManager:StartMatch()
 	self._environment = modules["Modules/World/EnvironmentManager.lua"].new(self._context)
 	self._world = self._environment:Create(center)
 	self._teams = modules["Modules/Match/TeamManager.lua"].new(self._context)
-	local teams = self._teams:Create(self._world, center, root)
+	local teams = self._teams:Create(self._world, center)
 	self._tracker = modules["Modules/Match/MatchTracker.lua"].new()
 	self._tracker:Start()
 	self._ball = modules["Modules/Gameplay/BallController.lua"].new(self._context)
@@ -84,6 +84,7 @@ function MatchManager:StartMatch()
 	self._playerController = modules["Modules/Gameplay/PlayerController.lua"].new(self._context)
 	self._playerController:Start(self)
 
+	local localPlayer = teams.North[1]
 	local gui = self._ui._gui
 	self._scoreboard = modules["Modules/UI/Scoreboard.lua"].new(gui)
 	self._matchHUD = modules["Modules/UI/MatchHUD.lua"].new(gui)
@@ -93,26 +94,17 @@ function MatchManager:StartMatch()
 	self._half = 1
 	self._localCarryDistance = 0
 	self._localCarryCredited = false
-	self._lastLocalPosition = root.Position
+	self._lastLocalPosition = localPlayer.Root.Position
 	self._localMovementDistance = 0
 	self._localCarryOrigin = nil
 	self._positioningClock = 0
 	self._positioningHalfCredited = nil
 	self._ball:SetPossession(teams.North[1])
 	self._context.Evaluator:BeginMatch()
-	table.insert(self._connections, Players.LocalPlayer.CharacterAdded:Connect(function(newCharacter)
-		task.defer(function()
-			local newRoot = newCharacter:FindFirstChild("HumanoidRootPart")
-			if newRoot and self._state == "Playing" then
-				self._teams:SetLocalRoot(newRoot)
-				self._playerController:Start(self)
-			end
-		end)
-	end))
 	table.insert(self._connections, RunService.Heartbeat:Connect(function(deltaTime)
 		self:_step(deltaTime)
 	end))
-	self._context.Logger:Info("Local match started with 11 participants per side.")
+	self._context.Logger:Info("Local match started with 22 cloned avatar rigs.")
 end
 
 function MatchManager:_step(deltaTime)
