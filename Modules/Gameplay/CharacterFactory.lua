@@ -28,9 +28,20 @@ function CharacterFactory:_captureAndHideOriginal()
 			self._originalState[descendant] = {
 				LocalTransparencyModifier = descendant.LocalTransparencyModifier,
 				CanCollide = descendant.CanCollide,
+				Anchored = descendant.Anchored,
 			}
 			descendant.LocalTransparencyModifier = 1
 			descendant.CanCollide = false
+			if descendant.Name == "HumanoidRootPart" then descendant.Anchored = true end
+		elseif descendant:IsA("Humanoid") then
+			self._originalState[descendant] = {
+				WalkSpeed = descendant.WalkSpeed,
+				JumpPower = descendant.JumpPower,
+				AutoRotate = descendant.AutoRotate,
+			}
+			descendant.WalkSpeed = 0
+			descendant.JumpPower = 0
+			descendant.AutoRotate = false
 		elseif descendant:IsA("Decal") or descendant:IsA("Texture") then
 			self._originalState[descendant] = {
 				Transparency = descendant.Transparency,
