@@ -9,6 +9,7 @@ function CharacterFactory.new(context)
 	return setmetatable({
 		_context = context,
 		_source = nil,
+		_template = nil,
 		_originalState = {},
 		_models = {},
 	}, CharacterFactory)
@@ -22,6 +23,15 @@ function CharacterFactory:_captureAndHideOriginal()
 
 	self._source = character
 	table.clear(self._originalState)
+
+	local previousArchivable = character.Archivable
+	character.Archivable = true
+	local cloned, template = pcall(function() return character:Clone() end)
+	character.Archivable = previousArchivable
+	if not cloned or not template then
+		error("Career Mode could not create an appearance template: " .. tostring(template), 0)
+	end
+	self._template = template
 
 	for _, descendant in ipairs(character:GetDescendants()) do
 		if descendant:IsA("BasePart") then
@@ -52,17 +62,14 @@ function CharacterFactory:_captureAndHideOriginal()
 end
 
 function CharacterFactory:_cloneSource()
-	local source = self._source
-	if not source or not source.Parent then
-		error("The original character is no longer available.", 0)
+	local template = self._template
+	if not template then
+		error("The avatar appearance template is unavailable.", 0)
 	end
 
-	local previousArchivable = source.Archivable
-	source.Archivable = true
 	local success, clone = pcall(function()
-		return source:Clone()
+		return template:Clone()
 	end)
-	source.Archivable = previousArchivable
 
 	if not success or not clone then
 		error("Career Mode failed to clone the local avatar: " .. tostring(clone), 0)
@@ -146,6 +153,10 @@ function CharacterFactory:Cleanup()
 	end
 
 	table.clear(self._originalState)
+	if self._template then
+		self._template:Destroy()
+		self._template = nil
+	end
 	self._source = nil
 end
 
