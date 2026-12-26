@@ -1,6 +1,6 @@
 --!strict
 
-local REPOSITORY_URL = "https://raw.githubusercontent.com/leakerthe308-star/CareerMode/main/"
+local REPOSITORY_URL = "https://raw.githubusercontent.com/leakerthe308-star/CareerMode/character-system-rework/"
 local compile = loadstring
 if type(compile) ~= "function" then
 	error("CareerMode requires executor loadstring support.", 0)
