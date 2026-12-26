@@ -71,6 +71,10 @@ function TeamManager:Create(parent, center)
 	return self._teams
 end
 
+function TeamManager:StepAnimations()
+	self._animator:Step()
+end
+
 function TeamManager:GetPlayers(team)
 	return self._teams[team]
 end
