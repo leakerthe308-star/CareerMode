@@ -13,63 +13,58 @@ local AWAY_FORMATION = {
 	{ -36, 0, -25 }, { -12, 0, -25 }, { 12, 0, -25 }, { 36, 0, -25 },
 	{ -17, 0, 40 }, { 17, 0, 40 },
 }
+local ROLES = { "Goalkeeper", "Defender", "Defender", "Defender", "Defender", "Midfielder", "Midfielder", "Midfielder", "Midfielder", "Forward", "Forward" }
 
 function TeamManager.new(context)
+	local modules = context.Modules
 	return setmetatable({
 		_context = context,
 		_teams = { North = {}, South = {} },
 		_center = nil,
 		_attackDirection = { North = -1, South = 1 },
+		_factory = modules["Modules/Gameplay/CharacterFactory.lua"].new(context),
+		_animator = modules["Modules/Gameplay/CharacterAnimator.lua"].new(context),
+		_kits = modules["Modules/Match/KitManager.lua"].new(context),
 	}, TeamManager)
 end
 
-local function makeMarker(parent, team, index)
-	local body = Instance.new("Part")
-	body.Name = team .. "Player" .. index
-	body.Shape = Enum.PartType.Cylinder
-	body.Size = Vector3.new(2.5, 2, 2)
-	body.Anchored = true
-	body.CanCollide = false
-	body.Material = Enum.Material.SmoothPlastic
-	body.Color = team == "North" and Color3.fromRGB(60, 125, 255) or Color3.fromRGB(242, 70, 62)
-	body.Parent = parent
-	return body
-end
-
-function TeamManager:Create(parent, center, localRoot)
+function TeamManager:Create(parent, center)
 	self:Cleanup()
 	self._center = center
 	local formations = { North = HOME_FORMATION, South = AWAY_FORMATION }
-	local roles = { "Goalkeeper", "Defender", "Defender", "Defender", "Defender", "Midfielder", "Midfielder", "Midfielder", "Midfielder", "Forward", "Forward" }
 	for team, formation in pairs(formations) do
 		for index, offset in ipairs(formation) do
-			if team == "North" and index == 1 then
-				local root = localRoot
-				table.insert(self._teams[team], {
-					Id = "LocalPlayer", Team = team, Role = self._context.Profile.Position,
-					Root = root, Position = root.Position, IsLocal = true, IsGoalkeeper = false, HasBall = false,
-				})
-				continue
-			end
-			local marker = makeMarker(parent, team, index)
-			local isGoalkeeper = index == 1 or (team == "North" and index == 2)
-			local keeperSign = team == "North" and 1 or -1
+			local isLocal = team == "North" and index == 1
+			local isGoalkeeper = team == "South" and index == 1 or team == "North" and index == 2
+			local sign = team == "North" and 1 or -1
 			local position
 			if isGoalkeeper then
-				position = center + Vector3.new(0, 2, keeperSign * (self._context.Settings.World.PitchLength / 2 - 10))
+				position = center + Vector3.new(0, 0, sign * (self._context.Settings.World.PitchLength / 2 - 10))
 			else
-				position = center + Vector3.new(offset[1], 2, offset[3])
+				position = center + Vector3.new(offset[1], 0, offset[3])
 			end
-			local role = roles[index]
-			if team == "North" then
-				role = index == 2 and "Goalkeeper" or roles[index]
-				if index == 1 then role = "Forward" end
-			end
-			marker.Position = position
+
+			local record = self._factory:Create(parent, position, team .. "Player" .. index)
+			local role = isLocal and self._context.Profile.Position or (isGoalkeeper and "Goalkeeper" or ROLES[index])
+			local speed = isLocal and (12 + self._context.Profile.Attributes.Speed * 0.12) or 18 + (index % 4) * 1.1
+			record.Humanoid.WalkSpeed = speed
+			record.Humanoid.JumpPower = 0
+			record.Humanoid.UseJumpPower = true
+			self._kits:Apply(record.Model, team, isLocal and 23 or index, isGoalkeeper)
+			self._animator:Attach(record.Model, record.Humanoid)
+
 			table.insert(self._teams[team], {
-				Id = team .. tostring(index), Team = team, Role = role,
-				Root = marker, Marker = marker, Position = position, IsGoalkeeper = isGoalkeeper, HasBall = false,
-				Speed = 21 + (index % 4) * 1.2,
+				Id = team .. tostring(index),
+				Team = team,
+				Role = role,
+				Model = record.Model,
+				Humanoid = record.Humanoid,
+				Root = record.Root,
+				Position = record.Root.Position,
+				IsLocal = isLocal,
+				IsGoalkeeper = isGoalkeeper,
+				HasBall = false,
+				Speed = speed,
 			})
 		end
 	end
@@ -89,9 +84,10 @@ function TeamManager:GetAllPlayers()
 end
 
 function TeamManager:UpdateLocalPlayer()
-	local player = self._teams.North[1]
-	if player and player.Root and player.Root.Parent then
-		player.Position = player.Root.Position
+	for _, player in ipairs(self._teams.North) do
+		if player.IsLocal and player.Root and player.Root.Parent then
+			player.Position = player.Root.Position
+		end
 	end
 end
 
@@ -104,9 +100,9 @@ function TeamManager:SwapEnds()
 	self._attackDirection.South *= -1
 	for _, players in pairs(self._teams) do
 		for _, player in ipairs(players) do
-			if not player.IsLocal then
-				player.Position = Vector3.new(player.Position.X, player.Position.Y, 2 * self._center.Z - player.Position.Z)
-				player.Root.Position = player.Position
+			player.Position = Vector3.new(player.Position.X, player.Position.Y, 2 * self._center.Z - player.Position.Z)
+			if player.Model and player.Model.Parent then
+				player.Model:PivotTo(CFrame.new(player.Position) * player.Root.CFrame.Rotation)
 			end
 		end
 	end
@@ -121,13 +117,16 @@ function TeamManager:SetLocalRoot(root)
 end
 
 function TeamManager:MoveToward(player, target, deltaTime)
-	if player.IsLocal or not player.Root or not player.Root.Parent then return end
-	local offset = target - player.Position
-	if offset.Magnitude < 0.1 then return end
-	local maximum = (player.Speed or 18) * deltaTime
-	local movement = offset.Unit * math.min(maximum, offset.Magnitude)
-	player.Position += Vector3.new(movement.X, 0, movement.Z)
-	player.Root.Position = player.Position
+	if player.IsLocal or not player.Humanoid or not player.Humanoid.Parent then return end
+	local offset = Vector3.new(target.X - player.Position.X, 0, target.Z - player.Position.Z)
+	if offset.Magnitude < 0.8 then
+		player.Humanoid:Move(Vector3.zero, false)
+		return
+	end
+	player.Humanoid.WalkSpeed = player.Speed or 18
+	player.Humanoid:Move(offset.Unit, false)
+	player.Humanoid:MoveTo(Vector3.new(target.X, player.Position.Y, target.Z))
+	player.Position = player.Root.Position
 end
 
 function TeamManager:SupportPosition(player, ballPosition)
@@ -160,12 +159,14 @@ function TeamManager:FindSupport(player, ballPosition)
 end
 
 function TeamManager:Cleanup()
+	self._animator:Cleanup()
 	for _, players in pairs(self._teams) do
 		for _, player in ipairs(players) do
-			if player.Marker then player.Marker:Destroy() end
+			if player.Model and player.Model.Parent then player.Model:Destroy() end
 		end
 		table.clear(players)
 	end
+	self._factory:Cleanup()
 end
 
 return TeamManager
