@@ -129,6 +129,7 @@ function MatchManager:_step(deltaTime)
 	self._elapsed += deltaTime
 	self._ball:Step(deltaTime)
 	self._teams:UpdateLocalPlayer()
+	self._teams:StepAnimations()
 	self:_updatePossession()
 	self:_recordLocalPerformance(deltaTime)
 	local allPlayers = self._teams:GetAllPlayers()
