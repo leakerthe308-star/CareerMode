@@ -33,7 +33,12 @@ or use DataStores.
 The repository is public so the bootstrap can fetch its modules without
 credentials. `Main.lua` downloads each module once per session and caches its
 returned table. Review the source before executing it; the bootstrap compiles
-remote source, so use only a repository revision you trust.
+remote source, so use only a repository revision you trust. During development,
+the `character-system-rework` branch bootstrap is available at:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/leakerthe308-star/CareerMode/character-system-rework/Main.lua"))():Start()
+```
 
 ### Executor requirements and compatibility
 
@@ -58,9 +63,10 @@ Implemented as a local prototype:
 
 - Generated pitch surface, halfway line, center circle, penalty areas, two
   goals/nets, stands, floodlights, atmosphere, and lighting restoration.
-- Eleven participants per side: the user's actual character plus ten local
-  home-team AI markers, and eleven away-team AI markers. One participant per
-  side is designated goalkeeper.
+- Eleven locally cloned avatar rigs per side, including a separate clone of
+  the user's avatar for direct control. Original avatar appearance is restored
+  when the match shuts down. Home, away, and goalkeeper kits use configurable
+  colors, optional clothing template IDs, jersey numbers, and player tags.
 - A separately simulated ball with ground friction, passing, shooting,
   possession, tackle/keeper claims, and goal detection.
 - Basic formation-aware teammate support, opponent pressure, defensive
@@ -72,9 +78,10 @@ Implemented as a local prototype:
   and the temporary local `Humanoid.WalkSpeed` adjustment.
 
 This is not a complete recreation of BLR's soccer gameplay. In particular,
-There are no animated NPC rigs, goalkeeper save animations, robust collision or
-offside rules, persistent career saves, multiplayer synchronization, or
-integration with BLR's existing match systems. The generated pitch is centered
+There are no goalkeeper save animations, robust collision or offside rules,
+persistent career saves, multiplayer synchronization, or integration with
+BLR's existing match systems. Avatar locomotion uses local animation tracks;
+custom football animations and advanced ball/player collision remain future work. The generated pitch is centered
 on the player and may overlap the original map; the mod does not alter or hide
 that map.
 
@@ -116,7 +123,10 @@ career services into constructors. There are no circular module imports.
 | `Modules/World/EnvironmentManager.lua` | `new(context)`; `Create(center)`, `Cleanup()`. Owns the local world folder and reversible Lighting changes. |
 | `Modules/Gameplay/PhysicsController.lua` | `new(physicsSettings)`; `SetGroundHeight(y)`, `Step(position, velocity, dt, radius)`. |
 | `Modules/Gameplay/BallController.lua` | `new(context)`; `Start(parent, center, onGoal)`, `Reset`, possession/kick/pass APIs, `Step(dt)`, `Cleanup()`. |
-| `Modules/Gameplay/PlayerController.lua` | `new(context)`; `Start(match)`, `Stop()`. Binds local controls and restores the captured movement setting. |
+| `Modules/Gameplay/CharacterFactory.lua` | `new(context)`; `Create(parent, position, name)`, `Cleanup()`. Clones the local avatar and restores its original local visibility/collision state. |
+| `Modules/Gameplay/CharacterAnimator.lua` | `new(context)`; `Attach(model, humanoid)`, `Step()`, `Cleanup()`. Drives local idle/walk/run tracks. |
+| `Modules/Match/KitManager.lua` | `new(context)`; `Apply(character, team, number, isGoalkeeper)`. Applies configurable local kit colors, clothing templates, and numbers. |
+| `Modules/Gameplay/PlayerController.lua` | `new(context)`; `Start(match)`, `Stop()`. Controls the user's cloned avatar and restores the camera. |
 | `Modules/Gameplay/FootballAI.lua` | `new(context)`; `Step(dt, state)` makes throttled formation/possession-based field-player decisions. |
 | `Modules/Gameplay/GoalkeeperAI.lua` | `new(context)`; `Step(state, dt)` tracks the ball and claims nearby loose balls. |
 | `Modules/Match/MatchSettings.lua` | `Resolve(settings)` returns the match settings used by a match. |
@@ -140,8 +150,9 @@ career services into constructors. There are no circular module imports.
    goals/nets, stands, lights, atmosphere, and cleanup/restoration.
 3. **Gameplay — implemented prototype:** local ball integration, actual
    character input bindings, pass/shoot/tackle actions, and possession.
-4. **Match systems — implemented prototype:** two 11-player marker teams,
-   formation heuristics, keepers, goal/score tracking, timed halves, and UI.
+4. **Match systems — implemented prototype:** two 11-player cloned-avatar
+   teams, configurable kits, locomotion animations, formation heuristics,
+   keepers, goal/score tracking, timed halves, and UI.
 5. **Career systems — implemented prototype:** local profile, six attributes,
    grades, weighted overall, event evaluation, and capped progression.
 6. **Follow-up:** improve AI tactics and ball/player interactions; add measured
